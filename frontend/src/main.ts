@@ -1,12 +1,14 @@
 import { io } from "socket.io-client";
-import type { Student } from "../../shared/types";
+import type { Lesson, Student } from "../../shared/types";
 
 import './style.css';
 import './custom-tags';
-import { render_all } from "./render";
+import { render, render_all } from "./render";
 
 
 const socket = io("http://localhost:8080");
+var lesson: Lesson;
+var slide_id = 0;
 
 const SCREEN_TYPES = ["screen-login", "screen-student", "screen-teacher"] as const;
 type ScreenId = typeof SCREEN_TYPES[number];
@@ -16,7 +18,7 @@ const status_bar = document.getElementById('status-bar') as HTMLElement;
 
 const join_btn = document.getElementById('join-btn') as HTMLButtonElement;
 const name_input = document.getElementById('name-input') as HTMLInputElement;
-const actual_slide = document.getElementById('actual-lesson') as HTMLElement;
+const actual_slide = document.getElementById('actual-slide') as HTMLElement;
 
 const lesson_editor = document.getElementById('lesson-editor') as HTMLInputElement;
 const lesson_submit = document.getElementById('lesson-submit') as HTMLInputElement;
@@ -59,6 +61,12 @@ socket.on("students_list_updated", (data: Student[]) => {
     document.getElementById('others').replaceChildren(...data.map(e => Object.assign(document.createElement("li"), {innerText: e.name})));
 });
 
+socket.on("update_slide", (data) => {
+    console.log(data);
+    actual_slide.innerHTML = render(data.slide);
+    slide_id = data.slide_id;
+})
+
 lesson_submit.onclick = async function () {
     if (!lesson_editor.files[0]) {
         alert("Upload the lesson!");
@@ -68,4 +76,11 @@ lesson_submit.onclick = async function () {
 
 socket.on('actual_lesson', (data) => {
     lenta.innerHTML = render_all(data.lesson);
+    lesson = data.lesson;
 });
+
+document.getElementById('slide-upd-btn').onclick = function () {
+    let i = (document.getElementById('slide-upd') as HTMLInputElement).value;
+    socket.emit('update_slide', {slide: lesson.slides[i], slide_id: i});
+    console.log(lesson);
+}

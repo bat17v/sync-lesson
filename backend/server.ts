@@ -1,10 +1,11 @@
 // import express from "express";
 import type { Lesson, Student, Role } from "../shared/types";
 import { createServer } from "http";
-import { Server } from "socket.io";
+import { Server, Socket } from "socket.io";
 
 // const app = express();
 const students = new Map<string, Student>; 
+const admins = new Array<Socket>;
 var actual_lesson: Lesson = {title:"", slides:[]};
 
 const httpServer = createServer();
@@ -24,6 +25,7 @@ io.on("connection", (socket) => {
         else role = 'student';
 
         if (role == 'admin') {
+            admins.push(socket);
             socket.emit('actual_lesson', {lesson: actual_lesson});
         } else {
             students.set(socket.id, {socket_id: socket.id, name: data.name});
@@ -39,10 +41,17 @@ io.on("connection", (socket) => {
 
     socket.on("update_lesson", (data) => {
         if (role != 'admin') return;
+        
         let t = JSON.parse(data.lesson) as Lesson;
         actual_lesson = t;
-        socket.emit('actual_lesson', {lesson: actual_lesson});
+        admins.forEach(s => s.emit('actual_lesson', {lesson: actual_lesson}));
     });
+
+    socket.on("update_slide", (data) => {
+        if (role != 'admin') return;
+        io.emit("update_slide", data);
+        console.log(data);
+    })
 });
 
 httpServer.listen(8080, () => {
