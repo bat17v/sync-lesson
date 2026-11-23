@@ -51,7 +51,12 @@ io.on("connection", (socket) => {
         if (role != 'admin') return;
         io.emit("update_slide", data);
         console.log(data);
-    })
+    });
+
+    socket.on("change_code", (data) => {
+        console.log(data);
+        admins.forEach(s => s.emit("change_code", {'student': students.get(socket.id)?.name, 'code': data}));
+    });
 });
 
 httpServer.listen(8080, () => {

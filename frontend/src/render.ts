@@ -1,7 +1,10 @@
 import type { Lesson, Slide } from "../../shared/types";
 
 export function render(s: Slide) {
-    return `<div class="slide">${s.content}</div>`;
+    let res: string = `<div class="slide-content">${s.content}</div>`;
+    if (s.type == 'text-task')
+        res += `<div class="slide-task"><textarea></textarea></div>`;
+    return `<div class="slide">${res}</div>`;
 }
 
 export function render_all(l: Lesson) {

@@ -3,7 +3,7 @@ import type { Lesson, Student } from "../../shared/types";
 
 import './style.css';
 import './custom-tags';
-import { render, render_all } from "./render";
+import {  render_all } from "./render";
 
 
 const socket = io("http://localhost:8080");
@@ -18,11 +18,16 @@ const status_bar = document.getElementById('status-bar') as HTMLElement;
 
 const join_btn = document.getElementById('join-btn') as HTMLButtonElement;
 const name_input = document.getElementById('name-input') as HTMLInputElement;
-const actual_slide = document.getElementById('actual-slide') as HTMLElement;
+
+// const actual_slide = document.getElementById('actual-slide') as HTMLElement;
+const slide_content = document.getElementById('slide-content') as HTMLElement;
+const my_code = document.getElementById('my-code') as HTMLTextAreaElement;
 
 const lesson_editor = document.getElementById('lesson-editor') as HTMLInputElement;
 const lesson_submit = document.getElementById('lesson-submit') as HTMLInputElement;
 const lenta = document.getElementById('lenta') as HTMLElement;
+const students_code = document.getElementById('students-code') as HTMLTableSectionElement;
+const students_code_data = new Map<string, string>;
 
 function changeScreen(scr: ScreenId) {
     SCREEN_TYPES.forEach(scr_typ_id => {
@@ -57,17 +62,22 @@ join_btn.onclick = function () {
     authBy(name_input.value);
 };
 
+my_code.onchange = function () {
+    console.log(my_code.value);
+    socket.emit('change_code', my_code.value);
+}
+
 socket.on("students_list_updated", (data: Student[]) => {
     document.getElementById('others').replaceChildren(...data.map(e => Object.assign(document.createElement("li"), {innerText: e.name})));
 });
 
 socket.on("update_slide", (data) => {
     console.log(data);
-    actual_slide.innerHTML = render(data.slide);
+    slide_content.innerHTML = data.slide.content;
     slide_id = data.slide_id;
 })
 
-lesson_submit.onclick = async function () {
+lesson_editor.onchange = async function () {
     if (!lesson_editor.files[0]) {
         alert("Upload the lesson!");
     }
@@ -80,7 +90,15 @@ socket.on('actual_lesson', (data) => {
 });
 
 document.getElementById('slide-upd-btn').onclick = function () {
-    let i = (document.getElementById('slide-upd') as HTMLInputElement).value;
+    let i = +(document.getElementById('slide-upd') as HTMLInputElement).value - 1;
     socket.emit('update_slide', {slide: lesson.slides[i], slide_id: i});
     console.log(lesson);
 }
+
+socket.on('change_code', (data) => {
+    console.log(data, students_code_data);
+    students_code_data.set(data['student'], data['code']);
+    students_code.innerHTML = Array.from(students_code_data.keys())
+        .map(k => `<tr><td>${k}</td><td><pre>${students_code_data.get(k)}</pre></td></tr>`)
+        .join('');
+});

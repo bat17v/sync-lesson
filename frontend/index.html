@@ -16,13 +16,27 @@
     </div>
     <div id="screen-student">
         <h1>You are student!<logout-btn></logout-btn></h1><ul id="others"></ul>
-        <div id="actual-slide"></div>
+        <div id="actual-slide">
+            <div class="slide">
+                <div class="slide-content" id="slide-content"></div>
+                <div class="slide-task"><textarea id="my-code"></textarea></div>
+            </div>
+        </div>
     </div>
     <div id="screen-teacher">
         <h1>You are teacher!<logout-btn></logout-btn></h1>
         <input type="file" id="lesson-editor"><button id="lesson-submit">Submit!</button>
         <div id="lenta"></div>
         <input type="number" id="slide-upd"><button id="slide-upd-btn">Change!</button>
+        <table>
+            <thead>
+                <tr>
+                    <td>Name</td>
+                    <td>Code</td>
+                </tr>
+            </thead>
+            <tbody id="students-code"></tbody>
+        </table>
     </div>
     
     <script type="module" src="/src/main.ts"></script>

@@ -10,8 +10,11 @@ export interface Lesson {
     slides: Slide[];
 }
 
+export type SlideType = 'theory' | 'text-task';
+
 export interface Slide {
     content: string;
+    type: SlideType;
 }
 
 type Status = 'ok' | 'failed';
