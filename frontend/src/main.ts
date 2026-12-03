@@ -1,10 +1,16 @@
 import { io } from "socket.io-client";
+
 import type { Lesson, Student } from "../../shared/types";
 
 import './style.css';
 import './custom-tags';
 import {  render_all } from "./render";
 
+import { basicSetup } from "codemirror";
+import { keymap, EditorView } from "@codemirror/view";
+import { indentWithTab } from "@codemirror/commands";
+import { python } from "@codemirror/lang-python"
+import { indentUnit } from "@codemirror/language";
 
 const socket = io("http://localhost:8080");
 var lesson: Lesson;
@@ -21,10 +27,11 @@ const name_input = document.getElementById('name-input') as HTMLInputElement;
 
 // const actual_slide = document.getElementById('actual-slide') as HTMLElement;
 const slide_content = document.getElementById('slide-content') as HTMLElement;
+const slide_task = document.getElementById('slide-task') as HTMLElement;
 const my_code = document.getElementById('my-code') as HTMLTextAreaElement;
 
 const lesson_editor = document.getElementById('lesson-editor') as HTMLInputElement;
-const lesson_submit = document.getElementById('lesson-submit') as HTMLInputElement;
+// const lesson_submit = document.getElementById('lesson-submit') as HTMLInputElement;
 const lenta = document.getElementById('lenta') as HTMLElement;
 const students_code = document.getElementById('students-code') as HTMLTableSectionElement;
 const students_code_data = new Map<string, string>;
@@ -71,10 +78,51 @@ socket.on("students_list_updated", (data: Student[]) => {
     document.getElementById('others').replaceChildren(...data.map(e => Object.assign(document.createElement("li"), {innerText: e.name})));
 });
 
+var editor_theme = EditorView.theme({
+    '&': {
+        height: "300px",
+        width: "100%",
+        resize: "vertical",
+        overflow: "hidden",
+        border: "1px solid black",
+        borderRadius: "5px"
+    },
+    "&.cm-focused": {
+        outline: "none"
+    },
+    ".cm-scroller": {
+        overflow: "auto",
+        height: "100%"
+    }
+})
+
 socket.on("update_slide", (data) => {
     console.log(data);
     slide_content.innerHTML = data.slide.content;
     slide_id = data.slide_id;
+
+    if (data.slide.type == "text-task") {
+        slide_task.innerHTML = '';
+        var onUpdate = EditorView.updateListener.of((u) => {
+            if (u.docChanged) {
+                console.log(u.state.doc.toString());
+                socket.emit('change_code', u.state.doc.toString());
+            }
+        });
+        var view = new EditorView({
+            doc: "print('hello!')",
+            parent: slide_task,
+            extensions: [
+                basicSetup,
+                editor_theme,
+                indentUnit.of(' '.repeat(4)),
+                keymap.of([indentWithTab]),
+                python(),
+                onUpdate
+            ]
+        });
+        console.log(view);
+    }
 })
 
 lesson_editor.onchange = async function () {

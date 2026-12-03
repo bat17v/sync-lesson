@@ -7,6 +7,7 @@ import { Server, Socket } from "socket.io";
 const students = new Map<string, Student>; 
 const admins = new Array<Socket>;
 var actual_lesson: Lesson = {title:"", slides:[]};
+var actual_slide_id = 0;
 
 const httpServer = createServer();
 const io = new Server(httpServer, {
@@ -30,6 +31,7 @@ io.on("connection", (socket) => {
         } else {
             students.set(socket.id, {socket_id: socket.id, name: data.name});
             io.emit("students_list_updated", Array.from(students.values()));
+            socket.emit('update_slide', {slide: actual_lesson.slides[actual_slide_id], slide_id: actual_slide_id})
         }
     });
 
@@ -50,6 +52,7 @@ io.on("connection", (socket) => {
     socket.on("update_slide", (data) => {
         if (role != 'admin') return;
         io.emit("update_slide", data);
+        actual_slide_id = data.slide_id;
         console.log(data);
     });
 
