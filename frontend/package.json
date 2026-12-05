@@ -19,6 +19,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@tailwindcss/vite": "^4.3.3",
+    "blockly": "^13.5.0",
     "codemirror": "^6.0.2",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.2.0",

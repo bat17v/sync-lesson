@@ -10,7 +10,7 @@ export interface Lesson {
     slides: Slide[];
 }
 
-export type SlideType = 'theory' | 'text-task';
+export type SlideType = 'theory' | 'text-task' | 'blockly-task';
 
 export interface Slide {
     content: string;

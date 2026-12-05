@@ -12,6 +12,10 @@ import { indentWithTab } from "@codemirror/commands";
 import { python } from "@codemirror/lang-python"
 import { indentUnit } from "@codemirror/language";
 
+import * as Blockly from 'blockly';
+// import * as Ru from 'blockly/msg/ru';
+import { pythonGenerator } from 'blockly/python';
+
 const socket = io("http://localhost:8080");
 var lesson: Lesson;
 var slide_id = 0;
@@ -94,7 +98,20 @@ var editor_theme = EditorView.theme({
         overflow: "auto",
         height: "100%"
     }
-})
+});
+
+const toolbox: Blockly.utils.toolbox.ToolboxDefinition = {
+  kind: 'flyoutToolbox',
+  contents: [
+    { kind: 'block', type: 'controls_if' },
+    { kind: 'block', type: 'logic_compare' },
+    { kind: 'block', type: 'controls_repeat_ext' },
+    { kind: 'block', type: 'math_number' },
+    { kind: 'block', type: 'math_arithmetic' },
+    { kind: 'block', type: 'text' },
+    { kind: 'block', type: 'text_print' },
+  ],
+};
 
 socket.on("update_slide", (data) => {
     console.log(data);
@@ -105,7 +122,6 @@ socket.on("update_slide", (data) => {
         slide_task.innerHTML = '';
         var onUpdate = EditorView.updateListener.of((u) => {
             if (u.docChanged) {
-                console.log(u.state.doc.toString());
                 socket.emit('change_code', u.state.doc.toString());
             }
         });
@@ -122,6 +138,16 @@ socket.on("update_slide", (data) => {
             ]
         });
         console.log(view);
+    } else if (data.slide.type == "blockly-task") {
+        slide_task.innerHTML = '<div id="blocklyDiv" style="height: 500px; width: 100%;"></div>';
+        var workspace = Blockly.inject("blocklyDiv", {toolbox, trashcan: true});
+        workspace.addChangeListener((event: Blockly.Events.Abstract) => {
+            if (event.isUiEvent) return;
+            if (event.type == Blockly.Events.BLOCK_DRAG && (event as Blockly.Events.BlockDrag).isStart) return;
+            
+            var code = pythonGenerator.workspaceToCode(workspace);
+            socket.emit('change_code', code);
+        });
     }
 })
 
