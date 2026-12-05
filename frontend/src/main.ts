@@ -4,7 +4,7 @@ import type { Lesson, Student } from "../../shared/types";
 
 import './style.css';
 import './custom-tags';
-import {  render_all } from "./render";
+import { render_lenta } from "./render";
 
 import { basicSetup } from "codemirror";
 import { keymap, EditorView } from "@codemirror/view";
@@ -32,13 +32,13 @@ const name_input = document.getElementById('name-input') as HTMLInputElement;
 // const actual_slide = document.getElementById('actual-slide') as HTMLElement;
 const slide_content = document.getElementById('slide-content') as HTMLElement;
 const slide_task = document.getElementById('slide-task') as HTMLElement;
-const my_code = document.getElementById('my-code') as HTMLTextAreaElement;
+// const my_code = document.getElementById('my-code') as HTMLTextAreaElement;
 
 const lesson_editor = document.getElementById('lesson-editor') as HTMLInputElement;
 // const lesson_submit = document.getElementById('lesson-submit') as HTMLInputElement;
 const lenta = document.getElementById('lenta') as HTMLElement;
 const students_code = document.getElementById('students-code') as HTMLTableSectionElement;
-const students_code_data = new Map<string, string>;
+const students_code_data = new Map<string, string>(JSON.parse(localStorage.getItem('students_code') || '[]'));
 
 function changeScreen(scr: ScreenId) {
     SCREEN_TYPES.forEach(scr_typ_id => {
@@ -48,6 +48,7 @@ function changeScreen(scr: ScreenId) {
             document.getElementById(scr_typ_id)?.classList.add('hidden');
         }
     });
+    if (scr == "screen-teacher") draw_students_code();
 }
 
 function authBy(name: string) {
@@ -73,14 +74,14 @@ join_btn.onclick = function () {
     authBy(name_input.value);
 };
 
-my_code.onchange = function () {
-    console.log(my_code.value);
-    socket.emit('change_code', my_code.value);
-}
-
 socket.on("students_list_updated", (data: Student[]) => {
     document.getElementById('others').replaceChildren(...data.map(e => Object.assign(document.createElement("li"), {innerText: e.name})));
 });
+
+function change_code(code: string, draft: string | null = null) {
+    socket.emit('change_code', code);
+    localStorage.setItem('code_draft', draft || code);
+}
 
 var editor_theme = EditorView.theme({
     '&': {
@@ -118,15 +119,18 @@ socket.on("update_slide", (data) => {
     slide_content.innerHTML = data.slide.content;
     slide_id = data.slide_id;
 
+    slide_task.innerHTML = '';
+    if (data.slide.type == "theory") slide_task.classList.add('hidden!');
+    else slide_task.classList.remove('hidden!');
+    
     if (data.slide.type == "text-task") {
-        slide_task.innerHTML = '';
         var onUpdate = EditorView.updateListener.of((u) => {
             if (u.docChanged) {
-                socket.emit('change_code', u.state.doc.toString());
+                change_code(u.state.doc.toString());
             }
         });
-        var view = new EditorView({
-            doc: "print('hello!')",
+        new EditorView({
+            doc: localStorage.getItem('code_draft') || "print('hello!')",
             parent: slide_task,
             extensions: [
                 basicSetup,
@@ -137,16 +141,21 @@ socket.on("update_slide", (data) => {
                 onUpdate
             ]
         });
-        console.log(view);
     } else if (data.slide.type == "blockly-task") {
         slide_task.innerHTML = '<div id="blocklyDiv" style="height: 500px; width: 100%;"></div>';
+
         var workspace = Blockly.inject("blocklyDiv", {toolbox, trashcan: true});
+        try {
+            Blockly.serialization.workspaces.load(JSON.parse(localStorage.getItem('code_draft')), workspace);
+        } catch (e) {}
+
         workspace.addChangeListener((event: Blockly.Events.Abstract) => {
             if (event.isUiEvent) return;
             if (event.type == Blockly.Events.BLOCK_DRAG && (event as Blockly.Events.BlockDrag).isStart) return;
             
             var code = pythonGenerator.workspaceToCode(workspace);
-            socket.emit('change_code', code);
+            var draft = Blockly.serialization.workspaces.save(workspace);
+            change_code(code, JSON.stringify(draft));
         });
     }
 })
@@ -159,7 +168,7 @@ lesson_editor.onchange = async function () {
 };
 
 socket.on('actual_lesson', (data) => {
-    lenta.innerHTML = render_all(data.lesson);
+    lenta.innerHTML = render_lenta(data.lesson);
     lesson = data.lesson;
 });
 
@@ -169,10 +178,15 @@ document.getElementById('slide-upd-btn').onclick = function () {
     console.log(lesson);
 }
 
-socket.on('change_code', (data) => {
-    console.log(data, students_code_data);
-    students_code_data.set(data['student'], data['code']);
+function draw_students_code() {
     students_code.innerHTML = Array.from(students_code_data.keys())
         .map(k => `<tr><td>${k}</td><td><pre>${students_code_data.get(k)}</pre></td></tr>`)
         .join('');
+}
+
+socket.on('change_code', (data) => {
+    console.log(data, students_code_data);
+    students_code_data.set(data['student'], data['code']);
+    draw_students_code();
+    localStorage.setItem('students_code', JSON.stringify(Array.from(students_code_data.entries())));
 });
