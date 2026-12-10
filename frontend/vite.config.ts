@@ -5,4 +5,7 @@ export default defineConfig({
   plugins: [
     tailwindcss(), // Включаем поддержку Tailwind внутри Vite
   ],
+  optimizeDeps: {
+        exclude: ['pyodide']
+    }
 });

@@ -16,7 +16,14 @@ import * as Blockly from 'blockly';
 // import * as Ru from 'blockly/msg/ru';
 import { pythonGenerator } from 'blockly/python';
 
+// import * as fs from "fs";
+// import * as tty from "tty";
+import { loadPyodide, type PyodideInterface } from "pyodide";
+
+
 const socket = io("http://localhost:8080");
+var pyodide: PyodideInterface = null;
+
 var lesson: Lesson;
 var slide_id = 0;
 
@@ -33,12 +40,65 @@ const name_input = document.getElementById('name-input') as HTMLInputElement;
 const slide_content = document.getElementById('slide-content') as HTMLElement;
 const slide_task = document.getElementById('slide-task') as HTMLElement;
 // const my_code = document.getElementById('my-code') as HTMLTextAreaElement;
+const test_run_btn = document.getElementById('test-run-btn') as HTMLButtonElement;
+const test_input = document.getElementById('test-input') as HTMLTextAreaElement;
+const test_output = document.getElementById('test-output') as HTMLTextAreaElement;
 
 const lesson_editor = document.getElementById('lesson-editor') as HTMLInputElement;
 // const lesson_submit = document.getElementById('lesson-submit') as HTMLInputElement;
 const lenta = document.getElementById('lenta') as HTMLElement;
 const students_code = document.getElementById('students-code') as HTMLTableSectionElement;
 const students_code_data = new Map<string, string>(JSON.parse(localStorage.getItem('students_code') || '[]'));
+
+document.addEventListener('DOMContentLoaded', async () => {
+    pyodide = await loadPyodide();
+});
+
+test_run_btn.onclick = function () {
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+
+    const inputBytes = encoder.encode(test_input.value);
+    let readOffset = 0;
+
+    pyodide.setStdin({
+        isatty: false,
+        read(buffer: Uint8Array): number {
+            if (readOffset >= inputBytes.length) {
+                return 0;
+            }
+            const bytesToCopy = Math.min(buffer.length, inputBytes.length - readOffset);
+            buffer.set(inputBytes.subarray(readOffset, readOffset + bytesToCopy));
+            readOffset += bytesToCopy;
+            return bytesToCopy;
+        }
+    });
+
+    const outputChunks: Uint8Array[] = [];
+    pyodide.setStdout({
+        isatty: false,
+        write(buffer: Uint8Array): number {
+            outputChunks.push(buffer.slice());
+            return buffer.length;
+        }
+    });
+
+    try {
+        pyodide.runPython(localStorage.getItem('code_draft') || '');
+
+        const totalLength = outputChunks.reduce((acc, chunk) => acc + chunk.length, 0);
+        const resultBytes = new Uint8Array(totalLength);
+        let writeOffset = 0;
+        for (const chunk of outputChunks) {
+            resultBytes.set(chunk, writeOffset);
+            writeOffset += chunk.length;
+        }
+
+        test_output.value = decoder.decode(resultBytes);
+    } catch (error) {
+        test_output.value = String(error);
+    }
+};
 
 function changeScreen(scr: ScreenId) {
     SCREEN_TYPES.forEach(scr_typ_id => {
