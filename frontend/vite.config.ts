@@ -6,6 +6,9 @@ export default defineConfig({
     tailwindcss(), // Включаем поддержку Tailwind внутри Vite
   ],
   optimizeDeps: {
-        exclude: ['pyodide']
-    }
+    exclude: ['pyodide']
+  },
+  worker: {
+    format: "es"
+  }
 });

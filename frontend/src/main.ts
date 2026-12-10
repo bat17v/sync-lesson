@@ -16,13 +16,7 @@ import * as Blockly from 'blockly';
 // import * as Ru from 'blockly/msg/ru';
 import { pythonGenerator } from 'blockly/python';
 
-// import * as fs from "fs";
-// import * as tty from "tty";
-import { loadPyodide, type PyodideInterface } from "pyodide";
-
-
 const socket = io("http://localhost:8080");
-var pyodide: PyodideInterface = null;
 
 var lesson: Lesson;
 var slide_id = 0;
@@ -50,54 +44,36 @@ const lenta = document.getElementById('lenta') as HTMLElement;
 const students_code = document.getElementById('students-code') as HTMLTableSectionElement;
 const students_code_data = new Map<string, string>(JSON.parse(localStorage.getItem('students_code') || '[]'));
 
-document.addEventListener('DOMContentLoaded', async () => {
-    pyodide = await loadPyodide();
+const pyodideWorker = new Worker(new URL("./pyodide.worker.ts", import.meta.url), {
+  type: "module",
 });
 
+let taskId = 0;
+
+pyodideWorker.onmessage = (event: MessageEvent<{ id: number; output?: string; error?: string }>) => {
+  const { output, error } = event.data;
+
+  if (error) {
+    test_output.value = error;
+  } else {
+    test_output.value = output ?? "";
+  }
+
+  test_run_btn.disabled = false;
+};
+
 test_run_btn.onclick = function () {
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
+  test_run_btn.disabled = true;
+  test_output.value = "Выполнение...";
 
-    const inputBytes = encoder.encode(test_input.value);
-    let readOffset = 0;
+  const code = localStorage.getItem("code_draft") || "";
+  const input = test_input.value;
 
-    pyodide.setStdin({
-        isatty: false,
-        read(buffer: Uint8Array): number {
-            if (readOffset >= inputBytes.length) {
-                return 0;
-            }
-            const bytesToCopy = Math.min(buffer.length, inputBytes.length - readOffset);
-            buffer.set(inputBytes.subarray(readOffset, readOffset + bytesToCopy));
-            readOffset += bytesToCopy;
-            return bytesToCopy;
-        }
-    });
-
-    const outputChunks: Uint8Array[] = [];
-    pyodide.setStdout({
-        isatty: false,
-        write(buffer: Uint8Array): number {
-            outputChunks.push(buffer.slice());
-            return buffer.length;
-        }
-    });
-
-    try {
-        pyodide.runPython(localStorage.getItem('code_draft') || '');
-
-        const totalLength = outputChunks.reduce((acc, chunk) => acc + chunk.length, 0);
-        const resultBytes = new Uint8Array(totalLength);
-        let writeOffset = 0;
-        for (const chunk of outputChunks) {
-            resultBytes.set(chunk, writeOffset);
-            writeOffset += chunk.length;
-        }
-
-        test_output.value = decoder.decode(resultBytes);
-    } catch (error) {
-        test_output.value = String(error);
-    }
+  pyodideWorker.postMessage({
+    id: ++taskId,
+    code,
+    input,
+  });
 };
 
 function changeScreen(scr: ScreenId) {
